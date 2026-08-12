@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 2,
+    "dockerfileLines": [
+        "FROM node:20-alpine",
+        "WORKDIR /app",
+        "COPY package*.json ./",
+        "RUN npm install --production",
+        "COPY . .",
+        "EXPOSE 10000",
+        "CMD [\"node\", \"index.js\"]"
+  ],
+  "ports": ["10000"],
+  "notExposeAsWebapp": false,
+  "websocketSupport": true,
+  "healthCheckPath": "/",
+  "healthCheckInitialDelay": 60000,
+  "healthCheckTimeout": 120000
+}

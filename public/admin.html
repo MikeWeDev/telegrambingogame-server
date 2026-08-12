@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bingo Admin — Log Viewer & AI Assistant</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+    .header { background: #1a1f2e; border-bottom: 1px solid #2d3748; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 1.3rem; color: #90cdf4; }
+    .header .stats { display: flex; gap: 20px; font-size: 0.85rem; color: #a0aec0; }
+    .header .stats span { color: #68d391; font-weight: 600; }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    /* Controls */
+    .controls { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .controls input, .controls select { background: #1a202c; border: 1px solid #2d3748; color: #e2e8f0; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+    .controls input:focus, .controls select:focus { outline: none; border-color: #63b3ed; }
+    .controls button { background: #2b6cb0; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; }
+    .controls button:hover { background: #3182ce; }
+    .controls button.secondary { background: #2d3748; }
+    .controls button.secondary:hover { background: #4a5568; }
+
+    /* Log table */
+    .log-panel { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
+    .log-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .log-table th { background: #161b26; color: #a0aec0; padding: 10px 12px; text-align: left; font-weight: 600; position: sticky; top: 0; }
+    .log-table td { padding: 8px 12px; border-top: 1px solid #1e2533; vertical-align: top; }
+    .log-table tr:hover { background: #1e2533; }
+    .log-table .col-time { width: 170px; color: #718096; white-space: nowrap; }
+    .log-table .col-level { width: 70px; text-align: center; }
+    .log-table .col-msg { word-break: break-word; }
+    .log-table .col-meta { max-width: 300px; color: #718096; font-family: monospace; font-size: 0.75rem; }
+
+    .level-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+    .level-info  { background: #234e52; color: #81e6d9; }
+    .level-warn  { background: #5a3e1b; color: #f6ad55; }
+    .level-error { background: #5a1b1b; color: #fc8181; }
+    .level-fatal { background: #3b0000; color: #ff0000; }
+    .level-debug { background: #2d3748; color: #a0aec0; }
+
+    /* AI Panel */
+    .ai-panel { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 8px; overflow: hidden; }
+    .ai-panel h2 { padding: 14px 16px; font-size: 1rem; color: #9f7aea; border-bottom: 1px solid #2d3748; }
+    .ai-chat { padding: 16px; }
+    .ai-chat textarea { width: 100%; background: #161b26; border: 1px solid #2d3748; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 0.95rem; resize: vertical; min-height: 60px; font-family: inherit; }
+    .ai-chat textarea:focus { outline: none; border-color: #9f7aea; }
+    .ai-actions { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+    .ai-actions button { background: #6b46c1; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+    .ai-actions button:hover { background: #805ad5; }
+    .ai-actions button:disabled { background: #4a5568; cursor: not-allowed; }
+    .ai-response { margin-top: 16px; background: #161b26; border: 1px solid #2d3748; border-radius: 6px; padding: 16px; white-space: pre-wrap; line-height: 1.6; display: none; }
+    .ai-response.show { display: block; }
+    .ai-response .label { color: #9f7aea; font-weight: 600; margin-bottom: 8px; }
+    .ai-meta { color: #718096; font-size: 0.8rem; margin-top: 10px; }
+
+    .loading { color: #a0aec0; font-style: italic; }
+    .empty { color: #718096; text-align: center; padding: 40px; }
+
+    /* Token input modal */
+    .token-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+    .token-box { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 10px; padding: 30px; width: 400px; max-width: 90%; }
+    .token-box h3 { margin-bottom: 16px; color: #90cdf4; }
+    .token-box input { width: 100%; background: #161b26; border: 1px solid #2d3748; color: #e2e8f0; padding: 10px 14px; border-radius: 6px; font-size: 1rem; margin-bottom: 16px; }
+    .token-box input:focus { outline: none; border-color: #63b3ed; }
+    .token-box button { width: 100%; background: #2b6cb0; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-size: 1rem; }
+    .token-box button:hover { background: #3182ce; }
+    .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Token prompt -->
+<div class="token-overlay" id="tokenOverlay">
+    <div class="token-box">
+        <h3>🔐 Admin Access</h3>
+        <p style="color:#a0aec0;margin-bottom:16px;font-size:0.9rem;">Enter your admin token to access the log viewer.</p>
+        <input type="password" id="tokenInput" placeholder="Admin token..." onkeydown="if(event.key==='Enter')unlock()">
+        <button onclick="unlock()">Connect</button>
+    </div>
+</div>
+
+<div class="header">
+    <h1>🎱 Bingo Admin Dashboard</h1>
+    <div class="stats" id="headerStats">
+        <span id="statUptime">—</span> uptime &nbsp;|&nbsp;
+        <span id="statLogs">—</span> logs stored &nbsp;|&nbsp;
+        <span id="statMongo">—</span>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Log filters -->
+    <div class="controls">
+        <select id="levelFilter">
+            <option value="">All Levels</option>
+            <option value="error,fatal">Errors Only</option>
+            <option value="error,fatal,warn">Errors + Warnings</option>
+            <option value="warn">Warnings Only</option>
+            <option value="info">Info Only</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="Search logs..." style="flex:1;min-width:200px;">
+        <select id="limitSelect">
+            <option value="100">Last 100</option>
+            <option value="200" selected>Last 200</option>
+            <option value="500">Last 500</option>
+            <option value="1000">Last 1000</option>
+        </select>
+        <button onclick="fetchLogs()">🔄 Refresh</button>
+        <button class="secondary" onclick="toggleAutoRefresh()" id="autoBtn">⏱ Auto: OFF</button>
+    </div>
+
+    <!-- Log table -->
+    <div class="log-panel">
+        <div style="max-height:480px;overflow-y:auto;">
+            <table class="log-table" id="logTable">
+                <thead>
+                    <tr>
+                        <th class="col-time">Time</th>
+                        <th class="col-level">Level</th>
+                        <th class="col-msg">Message</th>
+                        <th class="col-meta">Details</th>
+                    </tr>
+                </thead>
+                <tbody id="logBody">
+                    <tr><td colspan="4" class="empty">Loading logs...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- AI Assistant -->
+    <div class="ai-panel">
+        <h2>🤖 AI Problem Solver</h2>
+        <div class="ai-chat">
+            <p style="color:#a0aec0;font-size:0.85rem;margin-bottom:10px;">
+                Describe the problem in plain English — the AI will analyze recent error logs and suggest fixes.
+                Examples: "Why are users disconnecting?" / "Is the game starting correctly?" / "Any database issues?"
+            </p>
+            <textarea id="aiQuestion" placeholder="Ask about a problem... e.g., Why is the game not starting for some users?"></textarea>
+            <div class="ai-actions">
+                <button onclick="askAI()" id="askBtn">🔍 Analyze with AI</button>
+                <span id="aiStatus"></span>
+            </div>
+            <div class="ai-response" id="aiResponse">
+                <div class="label">AI Analysis:</div>
+                <div id="aiAnswer"></div>
+                <div class="ai-meta" id="aiMeta"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let adminToken = localStorage.getItem('bingo_admin_token') || '';
+let autoRefresh = false;
+let autoTimer = null;
+
+// Check token on load
+if (adminToken) {
+    document.getElementById('tokenOverlay').classList.add('hidden');
+    fetchLogs();
+    fetchStats();
+}
+
+function unlock() {
+    adminToken = document.getElementById('tokenInput').value.trim();
+    if (!adminToken) return;
+    localStorage.setItem('bingo_admin_token', adminToken);
+    document.getElementById('tokenOverlay').classList.add('hidden');
+    fetchLogs();
+    fetchStats();
+}
+
+async function api(path, opts = {}) {
+    const res = await fetch(path, {
+        ...opts,
+        headers: {
+            'x-admin-token': adminToken,
+            'Content-Type': 'application/json',
+            ...(opts.headers || {}),
+        },
+    });
+    if (res.status === 403) {
+        localStorage.removeItem('bingo_admin_token');
+        adminToken = '';
+        document.getElementById('tokenOverlay').classList.remove('hidden');
+        throw new Error('Invalid token');
+    }
+    return res.json();
+}
+
+async function fetchLogs() {
+    const level = document.getElementById('levelFilter').value;
+    const search = document.getElementById('searchInput').value;
+    const limit = document.getElementById('limitSelect').value;
+
+    let url = `/api/admin/logs?limit=${limit}`;
+    if (level) url += `&level=${encodeURIComponent(level)}`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
+
+    try {
+        const data = await api(url);
+        renderLogs(data.logs);
+    } catch (e) {
+        document.getElementById('logBody').innerHTML =
+            `<tr><td colspan="4" class="empty">Error: ${e.message}</td></tr>`;
+    }
+}
+
+function renderLogs(logs) {
+    const tbody = document.getElementById('logBody');
+    if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">No logs found</td></tr>';
+        return;
+    }
+    tbody.innerHTML = logs.map(l => {
+        const time = new Date(l.ts).toLocaleString();
+        const meta = l.meta ? l.meta.substring(0, 200) + (l.meta.length > 200 ? '…' : '') : '';
+        return `<tr>
+            <td class="col-time">${time}</td>
+            <td class="col-level"><span class="level-badge level-${l.level}">${l.level}</span></td>
+            <td class="col-msg">${esc(l.message)}</td>
+            <td class="col-meta">${esc(meta)}</td>
+        </tr>`;
+    }).join('');
+}
+
+async function fetchStats() {
+    try {
+        const s = await document.getElementById('statUptime');
+        const data = await api('/api/admin/stats');
+        const uptimeMin = Math.round(data.uptime / 60);
+        document.getElementById('statUptime').textContent = uptimeMin < 60 ? `${uptimeMin}m` : `${Math.round(uptimeMin/60)}h`;
+        document.getElementById('statLogs').textContent = data.storedLogs || 0;
+        const mongoStates = ['disconnected','connected','connecting','disconnecting'];
+        const mongoEl = document.getElementById('statMongo');
+        mongoEl.textContent = `Mongo: ${mongoStates[data.mongoState] || 'unknown'}`;
+        mongoEl.style.color = data.mongoState === 1 ? '#68d391' : '#fc8181';
+    } catch (e) { /* silent */ }
+}
+
+async function askAI() {
+    const question = document.getElementById('aiQuestion').value.trim();
+    if (!question) return;
+
+    const btn = document.getElementById('askBtn');
+    const status = document.getElementById('aiStatus');
+    const response = document.getElementById('aiResponse');
+    const answer = document.getElementById('aiAnswer');
+    const meta = document.getElementById('aiMeta');
+
+    btn.disabled = true;
+    status.textContent = '⏳ Analyzing logs with AI...';
+    response.classList.remove('show');
+
+    try {
+        const data = await api('/api/admin/analyze', {
+            method: 'POST',
+            body: JSON.stringify({ question, logCount: 200 }),
+        });
+
+        if (data.error) {
+            status.textContent = '❌ ' + data.error;
+        } else {
+            answer.textContent = data.answer;
+            meta.textContent = `Analyzed ${data.logsAnalyzed} log entries · Model: ${data.model || 'AI'}`;
+            response.classList.add('show');
+            status.textContent = '✅ Done';
+        }
+    } catch (e) {
+        status.textContent = '❌ Error: ' + e.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function toggleAutoRefresh() {
+    autoRefresh = !autoRefresh;
+    const btn = document.getElementById('autoBtn');
+    btn.textContent = autoRefresh ? '⏱ Auto: ON' : '⏱ Auto: OFF';
+    if (autoRefresh) {
+        autoTimer = setInterval(() => { fetchLogs(); fetchStats(); }, 10000);
+    } else {
+        clearInterval(autoTimer);
+    }
+}
+
+function esc(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+}
+
+// Search on Enter
+document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchLogs();
+});
+</script>
+</body>
+</html>
