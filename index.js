@@ -85,7 +85,6 @@ mongoose.connection.on("connected", async () => {
         socket: {
             reconnectStrategy: (retries) => Math.min(retries * 200, 3000),
             keepAlive:         30000,
-            tls: process.env.REDIS_URL.startsWith("rediss://") ? {} : undefined,
         },
     };
 
