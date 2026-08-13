@@ -1,6 +1,7 @@
 import { io } from "socket.io-client";
+const FRONTEND_URL = process.env.FRONTEND_URL;
 
-const socket = io("https://bingo21.netlify.app/", {
+const socket = io(FRONTEND_URL, {
   autoConnect: false, // we'll connect manually
 });
 
