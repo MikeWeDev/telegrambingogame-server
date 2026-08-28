@@ -241,6 +241,16 @@ module.exports = function cardSelectionHandler(socket, io, redis) {
     const strGameId     = String(gameId);
     if (!strTelegramId) return;
 
+    // ─── RATE-LIMIT: Skip if already processed within the last 5 seconds ─────
+    // Prevents infinite loop when client emits unselectCardOnLeave repeatedly
+    // right after userJoinedGame (e.g., due to reconnect cycles).
+    const rateKey = `rate:unselect:${strTelegramId}:${strGameId}`;
+    const alreadyReleased = await redis.set(rateKey, "1", { NX: true, EX: 5 });
+    if (!alreadyReleased) {
+      console.log(`[UNSELECT ON LEAVE] Skipped — rate-limited for ${strTelegramId} in game ${strGameId}`);
+      return;
+    }
+
     try {
       console.log(`[UNSELECT ON LEAVE] Processing full release for ${strTelegramId} in game ${strGameId}`);
 
