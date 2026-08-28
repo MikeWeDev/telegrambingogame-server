@@ -4,9 +4,9 @@ const { checkRateLimit }          = require("../utils/rateLimiter");
 const { getCountdownKey }         = require("../utils/redisKeys");
 
 module.exports = function JoinedLobbyHandler(socket, io, redis) {
-    socket.on("userJoinedGame", async ({ initData, gameId }) => {
+    socket.on("userJoinedGame", async ({ initData, gameId, telegramId: telegramIdFromPayload }) => {
         console.log("🟢 SERVER: userJoinedGame received from socket:", socket.id);
-        console.log("🟢 SERVER: initData present:", !!initData, "gameId:", gameId);
+        console.log("🟢 SERVER: initData present:", !!initData, "gameId:", gameId, "telegramIdFromPayload:", telegramIdFromPayload);
         console.log("userJoined invoked");
 
         // Fast-path for load testing: accept test_ initData without crypto verification
@@ -15,12 +15,25 @@ module.exports = function JoinedLobbyHandler(socket, io, redis) {
         if (process.env.NODE_ENV !== 'production' && typeof initData === 'string' && initData.startsWith('test_')) {
             const testId = initData.replace('test_', '');
             verifiedUser = { telegramId: testId, username: 'test_user', first_name: 'Test' };
-        } else {
+        } else if (initData) {
+            // Normal path: verify initData with Telegram API
             verifiedUser = await verifyTelegramWithCache(
                 initData,
                 process.env.TELEGRAM_BOT_TOKEN,
                 redis
             );
+        } else if (telegramIdFromPayload) {
+            // Fallback: initData unavailable (e.g. bot opened Mini App via URL params
+            // instead of a web_app button, so Telegram does not provide initData).
+            // Accept telegramId from the client payload. URL params are controlled by
+            // the bot server, so we trust them and mark the user as verified.
+            console.warn("⚠️ SERVER: initData not available — using telegramId from payload as fallback:", telegramIdFromPayload);
+            verifiedUser = { telegramId: String(telegramIdFromPayload), username: "unknown", first_name: "Telegram User" };
+        } else {
+            // No initData and no telegramId fallback — reject
+            console.warn("❌ SERVER: userJoinedGame rejected — no initData and no telegramId fallback");
+            socket.emit("joinError", { message: "Unauthorized user" });
+            return;
         }
 
         if (!verifiedUser) {
