@@ -5,6 +5,8 @@ const { getCountdownKey }         = require("../utils/redisKeys");
 
 module.exports = function JoinedLobbyHandler(socket, io, redis) {
     socket.on("userJoinedGame", async ({ initData, gameId }) => {
+        console.log("🟢 SERVER: userJoinedGame received from socket:", socket.id);
+        console.log("🟢 SERVER: initData present:", !!initData, "gameId:", gameId);
         console.log("userJoined invoked");
 
         // Fast-path for load testing: accept test_ initData without crypto verification
@@ -142,9 +144,11 @@ module.exports = function JoinedLobbyHandler(socket, io, redis) {
 
             if (snapshotRaw) {
                 const initialCardsState = JSON.parse(snapshotRaw);
+                console.log(`📤 SERVER: EMITTING initialCardStates with ${Object.keys(initialCardsState).length} cards to ${strTelegramId}`);
                 socket.emit("initialCardStates", { takenCards: initialCardsState });
                 console.log(`✅ Sent cached snapshot (${Object.keys(initialCardsState).length} cards) to ${strTelegramId}`);
             } else {
+                console.log(`📤 SERVER: EMITTING initialCardStates with EMPTY takenCards to ${strTelegramId}`);
                 socket.emit("initialCardStates", { takenCards: {} });
                 console.log(`✅ Sent empty snapshot to ${strTelegramId}`);
             }
