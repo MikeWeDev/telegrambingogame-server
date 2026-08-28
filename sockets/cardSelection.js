@@ -239,6 +239,8 @@ module.exports = function cardSelectionHandler(socket, io, redis) {
     // ─── FIX P0: Use server-verified identity ──
     const strTelegramId = socket.data.telegramId;
     const strGameId     = String(gameId);
+    console.log(`[UNSELECT ON LEAVE] ⚠️ RECEIVED from socket ${socket.id} for ${strTelegramId} in game ${strGameId}`);
+    console.log(`[UNSELECT ON LEAVE] Stack:`, new Error().stack.split('\n').slice(1, 5).join('\n'));
     if (!strTelegramId) return;
 
     // ─── RATE-LIMIT: Skip if already processed within the last 5 seconds ─────
