@@ -47,6 +47,7 @@ app.use(express.urlencoded({ extended: true }));
 const allowedOrigins = [
     "http://localhost:5173",
     "https://frontendbingo.netlify.app",
+    "https://telegrambigogame-client.netlify.app",
     process.env.FRONTEND_URL
 ].filter(Boolean);
 
