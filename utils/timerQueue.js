@@ -13,19 +13,20 @@
 //   Mixing them would let a burst of DB writes delay timer ticks.
 
 const { Queue } = require("bullmq");
+const IORedis = require("ioredis");
 
-const { URL } = require("url");
+// ── Redis connection (consistent with dbQueue.js) ────────────────────────────
+// Use an explicit IORedis instance with maxRetriesPerRequest: null so that
+// BullMQ reuses it directly instead of creating its own internal connection
+// (which would default to maxRetriesPerRequest: 20 and throw
+// MaxRetriesPerRequestError on transient Redis outages).
+const redisConnection = new IORedis(process.env.REDIS_URL, {
+    maxRetriesPerRequest: null,
+});
 
-const redisUrl = new URL(process.env.REDIS_URL);
-
-const redisConnection = {
-    host:     redisUrl.hostname,
-    port:     Number(redisUrl.port),
-    username: redisUrl.username || undefined,
-    password: redisUrl.password
-        ? decodeURIComponent(redisUrl.password) // 🔥 FIX HERE
-        : undefined,
-};
+redisConnection.on("error", (err) => {
+    console.error("❌ timerQueue Redis error:", err?.message || err);
+});
 
 // ── Queue ─────────────────────────────────────────────────────────────────────
 const timerQueue = new Queue("game-timers", {
